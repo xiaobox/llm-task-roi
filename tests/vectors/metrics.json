@@ -20,6 +20,12 @@
       "expect": {"n": 2, "n_success": 1, "model_on_success": 0.5, "model_on_failure": 0.5, "handoff": 16, "rework": 0, "compensation": 0, "total": 17.0, "per_success": 17.0, "per_task": 8.5}
     },
     {
+      "name": "办对但漏告知算失败，付一次人工，不付赔偿",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "rows": [["resolved", 0.2], ["info_gap", 0.3]],
+      "expect": {"n": 2, "n_success": 1, "model_on_success": 0.2, "model_on_failure": 0.3, "handoff": 8, "rework": 0, "compensation": 0, "total": 8.5, "per_success": 8.5, "per_task": 4.25}
+    },
+    {
       "name": "没有成功任务",
       "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
       "rows": [["not_done", 0.2], ["wrong_action", 0.2]],

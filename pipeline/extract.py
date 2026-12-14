@@ -104,6 +104,12 @@ class Events:
     orphans: list[Call]  # 账本里有、任务记录里连不上的调用
 
 
+def canonical_task_id(raw: str) -> str:
+    """语言包会给任务 ID 加后缀（如 12_zh_identity），统一取前面的编号。"""
+    head = str(raw).split("_", 1)[0]
+    return head if head.isdigit() else str(raw)
+
+
 def strip_provider(model: str) -> str:
     return model.split("/", 1)[1] if model.startswith("openai/") else model
 
@@ -170,7 +176,7 @@ def build_events(ledger_dir: Path, runs_dir: Path, prices: dict[str, Price]) -> 
             task = Task(
                 run=run,
                 model=agent_model,
-                task_id=str(sim["task_id"]),
+                task_id=canonical_task_id(sim["task_id"]),
                 trial=int(sim.get("trial") or 0),
                 reward=float(ri.get("reward") or 0.0),
                 db_match=(ri.get("db_check") or {}).get("db_match"),

@@ -1,0 +1,28 @@
+{
+  "benchmark": {"name": "τ-bench", "repo": "https://github.com/sierra-research/tau2-bench", "commit": "d922290", "license": "MIT"},
+  "domain": "airline",
+  "language": "zh",
+  "run_date": "2026-12-14",
+  "simulator_model": "Pro/deepseek-ai/DeepSeek-V3.2",
+  "prices": "data/prices/siliconflow-2026-12-14.json",
+  "bill": "data/bill/2026-12-14.json",
+  "commands": [
+    "python gateway/ledger_proxy.py --budget 40",
+    "scripts/run_bench.sh air-zh-flash zai-org/GLM-5.3-Flash",
+    "scripts/run_bench.sh air-zh-v32 deepseek-ai/DeepSeek-V3.2",
+    "scripts/run_bench.sh air-zh-glm53 zai-org/GLM-5.3"
+  ],
+  "runs": [
+    {"run": "air-zh-flash", "model": "zai-org/GLM-5.3-Flash", "name": "GLM-5.3-Flash", "tier": "低价档"},
+    {"run": "air-zh-v32", "model": "deepseek-ai/DeepSeek-V3.2", "name": "DeepSeek-V3.2", "tier": "中档"},
+    {"run": "air-zh-glm53", "model": "zai-org/GLM-5.3", "name": "GLM-5.3", "tier": "高价档"}
+  ],
+  "params": {
+    "handoff_cost": {"value": 8.0, "label": "人工坐席接手一单", "unit": "元", "kind": "assumption", "basis": "待补出处"},
+    "rework_cost": {"value": 20.0, "label": "办错后的返工", "unit": "元", "kind": "assumption", "basis": "待补出处"},
+    "compensation": {"value": 50.0, "label": "办错后的平均赔偿", "unit": "元", "kind": "assumption", "basis": "待补出处"},
+    "discount": {"value": 1.0, "label": "企业折扣系数", "unit": "", "kind": "assumption", "basis": "1 = 按公开价目表，无折扣"},
+    "human_baseline": {"value": 8.0, "label": "纯人工办成一单", "unit": "元", "kind": "assumption", "basis": "待补出处"}
+  },
+  "simulation": {"base_volume": 1200, "seed": 20261214}
+}

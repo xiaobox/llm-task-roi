@@ -31,8 +31,9 @@ def user(rid):
     return {"role": "user", "content": "你好", "raw_data": {"id": rid}}
 
 
-def sim(task_id, messages, reward, termination="user_stop"):
-    return {"task_id": task_id, "trial": 0, "messages": messages, "termination_reason": termination, "duration": 10, "start_time": "2026-12-14T20:00:00", "reward_info": {"reward": reward, "db_check": {"db_match": reward == 1.0}, "communicate_checks": []}}
+def sim(task_id, messages, reward, termination="user_stop", db_match=None):
+    db = reward == 1.0 if db_match is None else db_match
+    return {"task_id": task_id, "trial": 0, "messages": messages, "termination_reason": termination, "duration": 10, "start_time": "2026-12-14T20:00:00", "reward_info": {"reward": reward, "db_check": {"db_match": db}, "communicate_checks": []}}
 
 
 @pytest.fixture
@@ -52,11 +53,12 @@ def events(tmp_path):
         ledger_row(10, "agent", AGENT, "ghost"),  # 任务被框架重跑，旧的一次不在结果里
         ledger_row(11, "judge", SIM, "j1"),
         ledger_row(12, "agent", AGENT, "a8"),
+        ledger_row(13, "agent", AGENT, "a9"),
     ]
     (ledger / "r1.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
     data = {
         "info": {"agent_info": {"llm": f"openai/{AGENT}"}},
-        "tasks": [{"id": str(i), "description": {"purpose": f"p{i}"}, "evaluation_criteria": {"actions": []}} for i in range(6)],
+        "tasks": [{"id": str(i), "description": {"purpose": f"p{i}"}, "evaluation_criteria": {"actions": []}} for i in range(7)],
         "simulations": [
             sim("0", [user("u1"), assistant("a1", "get_reservation_details", "t1"), tool_result("t1"), assistant("a2", "cancel_reservation", "t2"), tool_result("t2")], 1.0),
             sim("1", [assistant("a3", "transfer_to_human_agents", "t3"), tool_result("t3")], 1.0),
@@ -64,6 +66,8 @@ def events(tmp_path):
             sim("3", [assistant("a5", "book_reservation", "t5"), tool_result("t5", error=True), assistant("a6", "book_reservation", "t6"), tool_result("t6")], 0.0),
             sim("4", [assistant("a7", "cancel_reservation", "t7"), tool_result("t7", error=True)], 0.0),
             sim("5", [assistant("a8")], 1.0, termination="max_steps"),
+            # 订单改对了，但裁判判定漏说了该告知的信息
+            sim("6", [assistant("a9", "cancel_reservation", "t9"), tool_result("t9")], 0.0, db_match=True),
         ],
     }
     with gzip.open(runs / "r1.json.gz", "wt", encoding="utf-8") as fh:
@@ -92,9 +96,9 @@ def test_unmatched_ledger_rows_become_orphans_and_keep_their_money(events):
     assert attached + sum(c.cost.total for c in events.orphans) == pytest.approx(sum(c.cost.total for c in events.calls))
 
 
-def test_outcomes_cover_all_six_cases(events):
+def test_outcomes_cover_all_seven_cases(events):
     got = {t.task_id: classify(t) for t in events.tasks}
-    assert got == {"0": "resolved", "1": "correct_handoff", "2": "unneeded_handoff", "3": "wrong_action", "4": "not_done", "5": "aborted"}
+    assert got == {"0": "resolved", "1": "correct_handoff", "2": "unneeded_handoff", "3": "wrong_action", "4": "not_done", "5": "aborted", "6": "info_gap"}
 
 
 def test_writes_only_count_when_the_tool_succeeded(events):
@@ -107,6 +111,14 @@ def test_call_after_tool_error_is_flagged_as_in_conversation_retry(events):
     t3 = next(t for t in events.tasks if t.task_id == "3")
     assert [c.after_tool_error for c in t3.agent_calls] == [False, True]
     assert t3.retry_cost == pytest.approx(t3.agent_calls[1].cost.total)
+
+
+def test_language_pack_suffix_is_stripped_from_task_ids():
+    from pipeline.extract import canonical_task_id
+
+    assert canonical_task_id("12_zh_identity") == "12"
+    assert canonical_task_id("7") == "7"
+    assert canonical_task_id("custom-task") == "custom-task"
 
 
 def test_unknown_model_in_ledger_fails_loudly(tmp_path):

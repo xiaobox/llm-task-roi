@@ -51,7 +51,7 @@ def human_cost(outcome: str, p: Params) -> tuple[float, float, float]:
         return 0.0, 0.0, 0.0
     if outcome == "wrong_action":
         return 0.0, p.rework_cost, p.compensation
-    # 正确转人工、不该转却转了、没办成、中断：都要一位坐席把这一单办完
+    # 正确转人工、不该转却转了、漏告知、没办成、中断：都要一位坐席再处理一次
     return p.handoff_cost, 0.0, 0.0
 
 
