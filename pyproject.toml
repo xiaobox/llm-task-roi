@@ -1,0 +1,13 @@
+[project]
+name = "llm-task-roi"
+version = "0.1.0"
+description = "单个成功任务成本：用真实调用回答“每办成一单到底花了多少钱”"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
