@@ -14,7 +14,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .extract import HANDOFF_TOOL, Events, Task, build_events
+from .extract import WRITE_TOOLS, HANDOFF_TOOL, Events, Task, build_events
 from .metrics import Params, bootstrap_ci, breakeven, cpst, roi, wilson
 from .outcomes import LABELS, OUTCOMES, SILENT_FAILURES, SUCCESS, classify
 from .prices import load_prices
@@ -61,8 +61,16 @@ def task_summary(t: Task, purposes: dict[str, str]) -> dict:
         "retry_cost": r(t.retry_cost, 5),
         "duration_s": round(t.duration_s),
         "purpose": purposes.get(t.task_id) or t.purpose,
-        "expected": t.expected_actions,
+        "expected": [a for a in t.expected_actions if a in WRITE_TOOLS],  # 标准答案里改动订单的操作
     }
+
+
+def readable(text: str) -> str:
+    """工具返回的是 ASCII 转义过的 JSON，转回可读的中文。"""
+    try:
+        return json.dumps(json.loads(text), ensure_ascii=False)
+    except (ValueError, TypeError):
+        return text
 
 
 def task_detail(t: Task, purposes: dict[str, str]) -> dict:
@@ -82,7 +90,7 @@ def task_detail(t: Task, purposes: dict[str, str]) -> dict:
         elif role == "user":
             transcript.append({"role": "user", "text": m.get("content") or ""})
         elif role == "tool":
-            text = m.get("content") or ""
+            text = readable(m.get("content") or "")
             transcript.append(
                 {
                     "role": "tool",
@@ -165,14 +173,14 @@ def model_summary(run_cfg: dict, tasks: list[Task], params: Params, price) -> di
         "ladder": {
             "list_per_task": r(listed / n) if n else None,  # 照价目表估：不算缓存
             "paid_per_task": r(paid / n) if n else None,  # 账单 ÷ 任务数
-            "paid_per_success": r(paid / k) if k else None,  # 账单 ÷ 成功任务数
-            "full_per_success": r(b.per_success),  # 再加人工接手、返工、赔偿
+            "paid_per_success": r(b.model_per_success),  # 账单 ÷ Agent 成功数
+            "full_per_done": r(b.per_done),  # 全部花费 ÷ 最终办成数
         },
         "task_cost_p50": r(statistics.median(costs)) if costs else None,
         "task_cost_max": r(costs[-1]) if costs else None,
         "breakdown": {key: r(val) if isinstance(val, float) else val for key, val in b.as_dict().items()},
         "cpst_ci": None if ci is None else [r(ci[0]), r(ci[1])],
-        "roi": r(roi(b.per_success, params.human_baseline)),
+        "roi": r(roi(b.per_done, params.human_baseline)),
         "sim_cost": r(sum(t.overhead_cost.total for t in tasks)),
         "rows": [[o, r(c, 5)] for o, c in rows],
     }
@@ -254,8 +262,10 @@ def main() -> int:
             ]
             for m in models
         }
-        best = min((m for m in models if m["breakdown"]["per_success"] is not None), key=lambda m: m["breakdown"]["per_success"])
-        cheapest = ordered[0] if ordered[0]["run"] != best["run"] else ordered[1]
+        by_cost = sorted(models, key=lambda m: m["breakdown"]["per_done"])
+        best = by_cost[0]
+        # 故事线：先用标价最低的，月中换成全成本最低的；两者是同一个时，改成从全成本最高的换过来
+        cheapest = ordered[0] if ordered[0]["run"] != best["run"] else by_cost[-1]
         month = simulate_month(pool, prices, cheapest["model"], best["model"], params, base_volume=cfg["simulation"]["base_volume"], seed=cfg["simulation"]["seed"])
         month["days"] = [{k: (r(v) if isinstance(v, float) else v) for k, v in d.items()} for d in month["days"]]
         dump(OUT / "month.json", month)
@@ -272,12 +282,13 @@ def main() -> int:
             "silent_failures": sorted(SILENT_FAILURES),
             "prices": {"source": price_meta["source"], "captured_at": price_meta["captured_at"]},
             "experiment": {k: cfg[k] for k in ("benchmark", "domain", "language", "run_date", "simulator_model", "commands")},
+            "references": cfg.get("references", []),
         },
     )
     print(f"产出 {len(models)} 个模型、{sum(m['n'] for m in models)} 个任务、{len(ev.calls)} 条调用 → {OUT.relative_to(ROOT)}")
     for m in models:
         b = m["breakdown"]
-        print(f"  {m['name']:<16} 成功 {m['n_success']}/{m['n']}  模型费 ¥{m['model_cost']['paid']:.2f}  CPST {('¥%.2f' % b['per_success']) if b['per_success'] else '无成功任务'}")
+        print(f"  {m['name']:<16} 成功 {m['n_success']}/{m['n']}  模型费 ¥{m['model_cost']['paid']:.2f}  办成一单 ¥{b['per_done']:.2f}")
     return 0
 
 

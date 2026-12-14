@@ -1,5 +1,10 @@
 {
-  "benchmark": {"name": "τ-bench", "repo": "https://github.com/sierra-research/tau2-bench", "commit": "d922290", "license": "MIT"},
+  "benchmark": {
+    "name": "τ-bench",
+    "repo": "https://github.com/sierra-research/tau2-bench",
+    "commit": "d922290",
+    "license": "MIT"
+  },
   "domain": "airline",
   "language": "zh",
   "run_date": "2026-12-14",
@@ -13,16 +18,108 @@
     "scripts/run_bench.sh air-zh-glm53 zai-org/GLM-5.3"
   ],
   "runs": [
-    {"run": "air-zh-flash", "model": "zai-org/GLM-5.3-Flash", "name": "GLM-5.3-Flash", "tier": "低价档"},
-    {"run": "air-zh-v32", "model": "deepseek-ai/DeepSeek-V3.2", "name": "DeepSeek-V3.2", "tier": "中档"},
-    {"run": "air-zh-glm53", "model": "zai-org/GLM-5.3", "name": "GLM-5.3", "tier": "高价档"}
+    {
+      "run": "air-zh-flash",
+      "model": "zai-org/GLM-5.3-Flash",
+      "name": "GLM-5.3-Flash",
+      "tier": "低价档"
+    },
+    {
+      "run": "air-zh-v32",
+      "model": "deepseek-ai/DeepSeek-V3.2",
+      "name": "DeepSeek-V3.2",
+      "tier": "中档"
+    },
+    {
+      "run": "air-zh-glm53",
+      "model": "zai-org/GLM-5.3",
+      "name": "GLM-5.3",
+      "tier": "高价档"
+    }
   ],
   "params": {
-    "handoff_cost": {"value": 8.0, "label": "人工坐席接手一单", "unit": "元", "kind": "assumption", "basis": "待补出处"},
-    "rework_cost": {"value": 20.0, "label": "办错后的返工", "unit": "元", "kind": "assumption", "basis": "待补出处"},
-    "compensation": {"value": 50.0, "label": "办错后的平均赔偿", "unit": "元", "kind": "assumption", "basis": "待补出处"},
-    "discount": {"value": 1.0, "label": "企业折扣系数", "unit": "", "kind": "assumption", "basis": "1 = 按公开价目表，无折扣"},
-    "human_baseline": {"value": 8.0, "label": "纯人工办成一单", "unit": "元", "kind": "assumption", "basis": "待补出处"}
+    "handoff_cost": {
+      "value": 10.0,
+      "label": "人工坐席接手一单",
+      "unit": "元",
+      "kind": "assumption",
+      "basis": "推算。呼叫中心服务员年工资中位数 7.98 万元，工资约占人工成本的 82%，折合每人每月约 8,150 元；按每月 21.75 个工作日、每天约 34 通（8 小时里通话约占一半，每通约 7 分钟）算，每通约 11 元，取整为 10 元。不含场地和系统，所以偏保守。",
+      "source": {
+        "title": "广东省人社厅《2024 年广东省人力资源市场工资价位及行业人工成本信息》",
+        "url": "https://hrss.gd.gov.cn/attachment/0/565/565456/4522123.pdf"
+      }
+    },
+    "rework_cost": {
+      "value": 20.0,
+      "label": "办错后的返工",
+      "unit": "元",
+      "kind": "assumption",
+      "basis": "假设等于两单人工：查清哪里办错、把订单改回来、回访客户。没有找到公开的行业数据。"
+    },
+    "compensation": {
+      "value": 50.0,
+      "label": "办错后的平均赔偿",
+      "unit": "元",
+      "kind": "assumption",
+      "basis": "假设。国内折扣经济舱临近起飞的退改手续费多在票面价的 30% 到 50% 以上，一张 500 元的票改错一次损失约 150 到 250 元；这里假设五单差错里有一单最终要平台承担约 250 元，平均每单 50 元。公开个案里单笔赔付有上万元的，所以这个数偏保守。",
+      "source": {
+        "title": "澎湃新闻《特价机票可以退改签了，但这些操作规定你要知道》（2019-03-27）",
+        "url": "https://www.thepaper.cn/newsDetail_forward_3204602"
+      }
+    },
+    "discount": {
+      "value": 1.0,
+      "label": "企业折扣系数",
+      "unit": "",
+      "kind": "assumption",
+      "basis": "1 表示按公开价目表、没有折扣。"
+    },
+    "human_baseline": {
+      "value": 10.0,
+      "label": "纯人工办成一单",
+      "unit": "元",
+      "kind": "assumption",
+      "basis": "与“人工坐席接手一单”取同一个数：不用 Agent 时，每一单都由坐席从头办完。参照：Gartner 2024 年给出的人工渠道单次成本中位数是 13.50 美元（美国）。",
+      "source": {
+        "title": "Gartner《Benchmarks to Assess Your Customer Service Costs》摘要（2024-02）",
+        "url": "https://www.gartner.com/en/documents/5164231"
+      }
+    }
   },
-  "simulation": {"base_volume": 1200, "seed": 20261214}
+  "simulation": {
+    "base_volume": 1200,
+    "seed": 20261214
+  },
+  "references": [
+    {
+      "topic": "按结果收费已经是客服 AI 的通行做法",
+      "items": [
+        {
+          "title": "Intercom Fin：每个 outcome 0.99 美元",
+          "url": "https://fin.ai/pricing"
+        },
+        {
+          "title": "Zendesk：每个 automated resolution 1.50 美元（承诺量）或 2.00 美元（按量）",
+          "url": "https://www.zendesk.com/pricing/"
+        },
+        {
+          "title": "Sierra：outcome-based pricing 的计价原则",
+          "url": "https://sierra.ai/blog/outcome-based-pricing-for-ai-agents"
+        }
+      ]
+    },
+    {
+      "topic": "任务集与公开成绩",
+      "items": [
+        {
+          "title": "τ-bench 论文（pass^k 的定义）",
+          "url": "https://arxiv.org/abs/2406.12045"
+        },
+        {
+          "title": "现行榜单：主流模型在航空任务上的单次成功率约 50% 到 84%",
+          "url": "https://taubench.com/"
+        }
+      ]
+    }
+  ]
 }

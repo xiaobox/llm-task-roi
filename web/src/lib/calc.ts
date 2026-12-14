@@ -3,15 +3,17 @@ import type { Breakdown, Outcome, Params, Row } from "./types";
 
 export const SUCCESS: ReadonlySet<Outcome> = new Set<Outcome>(["resolved", "correct_handoff"]);
 
-/** 一个任务结束后还要付的人工钱：[接手, 返工, 赔偿] */
-export function humanCost(outcome: Outcome, p: Params): [number, number, number] {
-  if (outcome === "resolved") return [0, 0, 0];
-  if (outcome === "wrong_action") return [0, p.rework_cost, p.compensation];
-  return [p.handoff_cost, 0, 0];
+/** 一个任务结束后还要付的人工钱：[规则内转人工, 失败后接手, 返工, 赔偿] */
+export function humanCost(outcome: Outcome, p: Params): [number, number, number, number] {
+  if (outcome === "resolved") return [0, 0, 0, 0];
+  if (outcome === "correct_handoff") return [p.handoff_cost, 0, 0, 0];
+  if (outcome === "wrong_action") return [0, 0, p.rework_cost, p.compensation];
+  return [0, p.handoff_cost, 0, 0];
 }
 
+/** 分子分母配对：模型费 ÷ Agent 成功数；全部花费 ÷ 最终办成数（本场景即任务总数） */
 export function cpst(rows: Row[], p: Params): Breakdown {
-  let nSuccess = 0, onSuccess = 0, onFailure = 0, handoff = 0, rework = 0, compensation = 0;
+  let nSuccess = 0, onSuccess = 0, onFailure = 0, planned = 0, failed = 0, rework = 0, compensation = 0;
   for (const [outcome, cost] of rows) {
     if (SUCCESS.has(outcome)) {
       nSuccess += 1;
@@ -19,52 +21,53 @@ export function cpst(rows: Row[], p: Params): Breakdown {
     } else {
       onFailure += cost * p.discount;
     }
-    const [h, r, c] = humanCost(outcome, p);
-    handoff += h;
+    const [hp, hf, r, c] = humanCost(outcome, p);
+    planned += hp;
+    failed += hf;
     rework += r;
     compensation += c;
   }
-  const total = onSuccess + onFailure + handoff + rework + compensation;
+  const total = onSuccess + onFailure + planned + failed + rework + compensation;
   return {
     n: rows.length,
     n_success: nSuccess,
     model_on_success: onSuccess,
     model_on_failure: onFailure,
-    handoff,
+    handoff_planned: planned,
+    handoff_failure: failed,
     rework,
     compensation,
     total,
-    per_success: nSuccess ? total / nSuccess : null,
-    per_task: rows.length ? total / rows.length : 0,
+    per_done: rows.length ? total / rows.length : null,
+    model_per_success: nSuccess ? (onSuccess + onFailure) / nSuccess : null,
   };
 }
 
-/** 便宜模型的成功率要到多少，CPST 才和贵模型打平；追不上返回 null */
-export function breakeven(cheap: Row[], rich: Row[], p: Params): number | null {
-  const target = cpst(rich, p).per_success;
-  if (target === null || cheap.length === 0) return null;
-  const c = (cheap.reduce((s, [, cost]) => s + cost, 0) * p.discount) / cheap.length;
-  const avgHuman = (rows: Row[], fallback: number) =>
-    rows.length ? rows.reduce((s, [o]) => s + humanCost(o, p).reduce((a, b) => a + b, 0), 0) / rows.length : fallback;
-  const hOk = avgHuman(cheap.filter(([o]) => SUCCESS.has(o)), 0);
-  const hFail = avgHuman(cheap.filter(([o]) => !SUCCESS.has(o)), p.handoff_cost);
-  const denom = target + hFail - hOk;
-  if (denom <= 0) return null;
-  const s = (c + hFail) / denom;
-  return s > 0 && s <= 1 ? s : null;
-}
-
-/** 把一个模型的单任务成本写成成功率 s 的函数，用来画曲线 */
-export function cpstCurve(rows: Row[], p: Params): (s: number) => number {
+/** [平均每任务模型费, 成功任务的平均人工钱, 失败任务的平均人工钱] */
+export function splitHuman(rows: Row[], p: Params): [number, number, number] {
   const c = rows.length ? (rows.reduce((sum, [, cost]) => sum + cost, 0) * p.discount) / rows.length : 0;
-  const avgHuman = (rs: Row[], fallback: number) =>
+  const avg = (rs: Row[], fallback: number) =>
     rs.length ? rs.reduce((sum, [o]) => sum + humanCost(o, p).reduce((a, b) => a + b, 0), 0) / rs.length : fallback;
-  const hOk = avgHuman(rows.filter(([o]) => SUCCESS.has(o)), 0);
-  const hFail = avgHuman(rows.filter(([o]) => !SUCCESS.has(o)), p.handoff_cost);
-  return (s: number) => (c + s * hOk + (1 - s) * hFail) / s;
+  return [c, avg(rows.filter(([o]) => SUCCESS.has(o)), 0), avg(rows.filter(([o]) => !SUCCESS.has(o)), p.handoff_cost)];
 }
 
-export function roi(perSuccess: number | null, humanBaseline: number): number | null {
-  if (!perSuccess) return null;
-  return (humanBaseline - perSuccess) / perSuccess;
+/** 办成一单的全成本随成功率 s 变化的直线（失败类型的比例不变） */
+export function cpstCurve(rows: Row[], p: Params): (s: number) => number {
+  const [c, hOk, hFail] = splitHuman(rows, p);
+  return (s: number) => c + s * hOk + (1 - s) * hFail;
+}
+
+/** 便宜模型的成功率要到多少才和贵模型打平。0 = 怎样都更省；null = 到 100% 也追不上 */
+export function breakeven(cheap: Row[], rich: Row[], p: Params): number | null {
+  const target = cpst(rich, p).per_done;
+  if (target === null || cheap.length === 0) return null;
+  const [c, hOk, hFail] = splitHuman(cheap, p);
+  if (c + hOk > target) return null;
+  if (hFail <= hOk) return 0;
+  return Math.max(0, (c + hFail - target) / (hFail - hOk));
+}
+
+export function roi(perDone: number | null, humanBaseline: number): number | null {
+  if (!perDone) return null;
+  return (humanBaseline - perDone) / perDone;
 }

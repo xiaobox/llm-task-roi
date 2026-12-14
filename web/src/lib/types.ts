@@ -23,12 +23,15 @@ export interface Breakdown {
   n_success: number;
   model_on_success: number;
   model_on_failure: number;
-  handoff: number;
+  handoff_planned: number;
+  handoff_failure: number;
   rework: number;
   compensation: number;
   total: number;
-  per_success: number | null;
-  per_task: number;
+  /** 办成一单的全成本：全部花费 ÷ 最终办成的任务数 */
+  per_done: number | null;
+  /** 模型费 ÷ Agent 成功数 */
+  model_per_success: number | null;
 }
 
 export interface Tokens {
@@ -55,11 +58,11 @@ export interface ModelSummary {
   calls_per_task: number;
   latency_p50_ms: number;
   model_cost: { paid: number; list: number; miss: number; hit: number; output: number; retry: number; on_failure: number };
-  ladder: { list_per_task: number; paid_per_task: number; paid_per_success: number | null; full_per_success: number | null };
+  ladder: { list_per_task: number; paid_per_task: number; paid_per_success: number | null; full_per_done: number | null };
   task_cost_p50: number;
   task_cost_max: number;
   breakdown: Breakdown;
-  cpst_ci: [number, number | null] | null;
+  cpst_ci: [number, number] | null;
   roi: number | null;
   sim_cost: number;
   rows: Row[];
@@ -74,6 +77,7 @@ export interface Summary {
   success_outcomes: Outcome[];
   silent_failures: Outcome[];
   prices: { source: string; captured_at: string };
+  references: { topic: string; items: { title: string; url: string }[] }[];
   experiment: {
     benchmark: { name: string; repo: string; commit: string; license: string };
     domain: string;

@@ -38,15 +38,25 @@ def test_bootstrap_is_deterministic_and_brackets_the_point_estimate():
     rows = [("resolved", 0.1)] * 30 + [("not_done", 0.1)] * 15 + [("wrong_action", 0.1)] * 5
     a, b = bootstrap_ci(rows), bootstrap_ci(rows)
     assert a == b
-    point = cpst(rows).per_success
+    point = cpst(rows).per_done
     assert a[0] < point < a[1]
 
 
-def test_bootstrap_reports_unbounded_upper_end_instead_of_inventing_one():
-    rows = [("resolved", 0.1)] + [("not_done", 0.1)] * 9  # 10% 成功率，重抽样常常一个成功都没有
-    lo, hi = bootstrap_ci(rows)
-    assert lo > 0 and hi is None
-    assert bootstrap_ci([("not_done", 0.1)]) is None
+def test_bootstrap_stays_defined_when_nothing_succeeds():
+    lo, hi = bootstrap_ci([("resolved", 0.1)] + [("not_done", 0.1)] * 9)
+    assert 0 < lo <= hi
+    assert bootstrap_ci([("not_done", 0.1)]) == pytest.approx((10.1, 10.1))
+    assert bootstrap_ci([]) is None
+
+
+def test_dividing_everything_by_agent_successes_would_misrank_two_models():
+    """记录为什么分母不用 Agent 成功数：总花费更低的方案会被排到后面。"""
+    p = Params()
+    a = [("resolved", 0.0)] * 5 + [("unneeded_handoff", 0.0)] * 5  # 成功率 50%，每 10 单共花 50 元
+    b = [("resolved", 4.5)] * 9 + [("unneeded_handoff", 4.5)] * 1  # 成功率 90%，每 10 单共花 55 元
+    ca, cb = cpst(a, p), cpst(b, p)
+    assert ca.total < cb.total and ca.per_done < cb.per_done
+    assert ca.total / ca.n_success > cb.total / cb.n_success  # 错配的算法给出相反的排序
 
 
 def test_roi():

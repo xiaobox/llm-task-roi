@@ -21,7 +21,7 @@ LABELS: dict[str, str] = {
     "resolved": "办对",
     "correct_handoff": "正确转人工",
     "unneeded_handoff": "不该转却转了",
-    "info_gap": "办对但漏告知",
+    "info_gap": "办对但告知有误",
     "wrong_action": "办错还以为办成",
     "not_done": "没办成还以为办成",
     "aborted": "中断",
@@ -37,7 +37,7 @@ def classify(task: Task) -> Outcome:
     if task.transferred:
         return "unneeded_handoff"
     if task.db_match:
-        # 订单终态是对的，只是该告诉客户的信息没说到（比如退款金额）
+        # 订单终态是对的，但该告诉客户的信息没说或说错了（比如费用总额）
         return "info_gap"
     return "wrong_action" if task.writes else "not_done"
 
