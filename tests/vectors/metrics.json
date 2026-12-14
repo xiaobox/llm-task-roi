@@ -1,0 +1,51 @@
+{
+  "note": "Python 管线和前端计算器共用的测试向量。rows 是 [结果, 模型费]。",
+  "cases": [
+    {
+      "name": "四个任务手算",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "rows": [["resolved", 0.10], ["resolved", 0.20], ["wrong_action", 0.30], ["unneeded_handoff", 0.40]],
+      "expect": {"n": 4, "n_success": 2, "model_on_success": 0.30, "model_on_failure": 0.70, "handoff": 8, "rework": 20, "compensation": 50, "total": 79.0, "per_success": 39.5, "per_task": 19.75}
+    },
+    {
+      "name": "八折只作用于模型费",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 0.8, "human_baseline": 8},
+      "rows": [["resolved", 1.0], ["not_done", 1.0]],
+      "expect": {"n": 2, "n_success": 1, "model_on_success": 0.8, "model_on_failure": 0.8, "handoff": 8, "rework": 0, "compensation": 0, "total": 9.6, "per_success": 9.6, "per_task": 4.8}
+    },
+    {
+      "name": "正确转人工算成功但要付人工",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "rows": [["correct_handoff", 0.5], ["aborted", 0.5]],
+      "expect": {"n": 2, "n_success": 1, "model_on_success": 0.5, "model_on_failure": 0.5, "handoff": 16, "rework": 0, "compensation": 0, "total": 17.0, "per_success": 17.0, "per_task": 8.5}
+    },
+    {
+      "name": "没有成功任务",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "rows": [["not_done", 0.2], ["wrong_action", 0.2]],
+      "expect": {"n": 2, "n_success": 0, "model_on_success": 0, "model_on_failure": 0.4, "handoff": 8, "rework": 20, "compensation": 50, "total": 78.4, "per_success": null, "per_task": 39.2}
+    },
+    {
+      "name": "人工成本全为零",
+      "params": {"handoff_cost": 0, "rework_cost": 0, "compensation": 0, "discount": 1, "human_baseline": 8},
+      "rows": [["resolved", 0.1], ["not_done", 0.3]],
+      "expect": {"n": 2, "n_success": 1, "model_on_success": 0.1, "model_on_failure": 0.3, "handoff": 0, "rework": 0, "compensation": 0, "total": 0.4, "per_success": 0.4, "per_task": 0.2}
+    }
+  ],
+  "breakeven": [
+    {
+      "name": "便宜模型要到 0.6667 才打平",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "cheap": [["resolved", 0.0], ["not_done", 0.0]],
+      "rich": [["resolved", 1.0], ["resolved", 1.0], ["resolved", 1.0], ["not_done", 1.0]],
+      "expect": 0.6667
+    },
+    {
+      "name": "贵模型全对且几乎免费，便宜模型追不上",
+      "params": {"handoff_cost": 8, "rework_cost": 20, "compensation": 50, "discount": 1, "human_baseline": 8},
+      "cheap": [["resolved", 1.0], ["not_done", 1.0]],
+      "rich": [["resolved", 0.01]],
+      "expect": null
+    }
+  ]
+}
