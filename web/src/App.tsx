@@ -114,7 +114,7 @@ export function App() {
           </p>
           <div className="byline">
             <span>
-              <b>何龙</b>
+              <b>个人方案 · 非官方文件</b>
             </span>
             <span className="num">实测日期 {s.experiment.run_date}</span>
             <span className="num">
