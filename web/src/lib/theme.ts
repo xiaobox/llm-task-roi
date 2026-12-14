@@ -34,7 +34,7 @@ export interface CostPart {
 }
 export const COST_PARTS: CostPart[] = [
   { key: "model", label: "模型费", color: "#39424e", value: (b) => b.model_on_success + b.model_on_failure, failure: false },
-  { key: "planned", label: "规则内转人工", color: "#8a94a1", value: (b) => b.handoff_planned, failure: false },
+  { key: "planned", label: "转人工（结果无误）", color: "#8a94a1", value: (b) => b.handoff_planned, failure: false },
   { key: "handoff", label: "没办成，人工接手", color: "#f3b9ab", value: (b) => b.handoff_failure, failure: true },
   { key: "rework", label: "办错返工", color: "#dc6a55", value: (b) => b.rework, failure: true },
   { key: "comp", label: "办错赔偿", color: "#8f2415", value: (b) => b.compensation, failure: true },

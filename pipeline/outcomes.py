@@ -19,7 +19,7 @@ SILENT_FAILURES: frozenset[str] = frozenset({"info_gap", "wrong_action", "not_do
 
 LABELS: dict[str, str] = {
     "resolved": "办对",
-    "correct_handoff": "正确转人工",
+    "correct_handoff": "转人工，结果无误",
     "unneeded_handoff": "不该转却转了",
     "info_gap": "办对但告知有误",
     "wrong_action": "办错还以为办成",

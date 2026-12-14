@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { cpst, cpstCurve } from "../lib/calc";
-import { cny, pct } from "../lib/format";
+import { cpst, cpstCurve, roi } from "../lib/calc";
+import { cny, pct, signedPct } from "../lib/format";
 import { linear, niceTicks } from "../lib/scale";
 import { modelStyle } from "../lib/theme";
 import type { ModelSummary, Month, MonthDay, Params } from "../lib/types";
@@ -159,7 +159,7 @@ interface Panel {
 }
 
 /** 一个月的线上看板：三张小图共用横轴和十字线 */
-export function MonthCharts({ month, nameOf }: { month: Month; nameOf: (model: string) => string }) {
+export function MonthCharts({ month, nameOf, baseline }: { month: Month; nameOf: (model: string) => string; baseline: number }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const days = month.days;
@@ -172,7 +172,7 @@ export function MonthCharts({ month, nameOf }: { month: Month; nameOf: (model: s
       key: "cpst",
       title: "办成一单的全成本（元）",
       height: 200,
-      max: Math.max(...days.map((d) => d.cpst_final)) * 1.1,
+      max: Math.max(baseline, ...days.map((d) => d.cpst_final)) * 1.1,
       fmt: (v) => cny(v, { digits: 2 }),
       lines: [
         { get: (d) => d.cpst_first, color: "#95a0ad", width: 1.5, dash: "4 3", label: "当日初报" },
@@ -284,11 +284,19 @@ export function MonthCharts({ month, nameOf }: { month: Month; nameOf: (model: s
               }
               return <path key={l.label} d={d} fill="none" stroke={l.color} strokeWidth={l.width} strokeDasharray={l.dash} strokeLinejoin="round" strokeLinecap="round" />;
             })}
+            {p.key === "cpst" && (
+              <>
+                <line x1={m.left} x2={width - m.right} y1={y(baseline)} y2={y(baseline)} stroke="#16181b" strokeWidth={1} strokeDasharray="2 3" />
+                <text className="lbl" x={m.left + 6} y={y(baseline) - 6} style={{ fontSize: 12 }}>
+                  纯人工 {cny(baseline, { digits: 0 })}，黑线在它下面 ROI 为正
+                </text>
+              </>
+            )}
             {pi === panels.length - 1 &&
               days
                 .filter((d) => d.day === 1 || d.day % 5 === 0)
                 .map((d) => (
-                  <text key={d.day} x={x(d.day)} y={p.height - 6} textAnchor="middle">
+                  <text key={d.day} x={x(d.day)} y={p.height - 6} textAnchor={d.day === days.length ? "end" : "middle"}>
                     第 {d.day} 天
                   </text>
                 ))}
@@ -320,6 +328,7 @@ export function MonthCharts({ month, nameOf }: { month: Month; nameOf: (model: s
                     <TipRow label="当日初报" value={cny(hd.cpst_first, { digits: 2 })} />
                     <TipRow label="截至月末已知" value={cny(hd.cpst_asof, { digits: 2 })} />
                     <TipRow label={hd.settled ? "已结算终值" : "终值（模拟）"} value={cny(hd.cpst_final, { digits: 2 })} />
+                    <TipRow label={hd.settled ? "ROI（对比纯人工）" : "ROI（按已知，未结算）"} value={signedPct(roi(hd.cpst_asof, baseline))} />
                     <TipRow label="事后暴露的失败" value={`${hd.silent_failures} 单`} />
                     <TipRow label="缓存命中率" value={pct(hd.cache_hit_rate, 1)} />
                     <TipRow label="每任务模型费" value={cny(hd.model_cost_per_task, { digits: 3 })} />

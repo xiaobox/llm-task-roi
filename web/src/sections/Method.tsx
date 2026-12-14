@@ -6,7 +6,7 @@ import type { Outcome, Params, Row, Summary } from "../lib/types";
 
 const RULES: { outcome: Outcome; how: string; success: boolean; pay: string }[] = [
   { outcome: "resolved", how: "订单的最终状态和标准答案一致，该告知的信息都说了，没有转人工", success: true, pay: "无" },
-  { outcome: "correct_handoff", how: "按业务规则这一单 Agent 不该办，它也确实转给了人工", success: true, pay: "人工办理一单（规则内）" },
+  { outcome: "correct_handoff", how: "Agent 把这一单转给了人工，订单的最终状态和标准答案一致", success: true, pay: "人工办理一单" },
   { outcome: "info_gap", how: "订单改对了，但该告诉客户的信息没说或说错了，比如费用总额", success: false, pay: "客户回头再问，人工接手一单" },
   { outcome: "unneeded_handoff", how: "这一单本来能办，Agent 却转给了人工", success: false, pay: "人工接手一单" },
   { outcome: "not_done", how: "会话正常结束，订单没有任何改动，也没有转人工", success: false, pay: "客户回头再来，人工接手一单" },

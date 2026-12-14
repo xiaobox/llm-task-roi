@@ -35,5 +35,5 @@ export function times(x: number): string {
 
 export function signedPct(x: number | null): string {
   if (x === null || !Number.isFinite(x)) return "—";
-  return `${x > 0 ? "+" : ""}${(x * 100).toFixed(0)}%`;
+  return `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(0)}%`;
 }

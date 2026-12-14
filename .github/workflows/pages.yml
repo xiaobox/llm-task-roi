@@ -23,6 +23,7 @@ jobs:
       - run: uv run pytest -q
 
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

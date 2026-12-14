@@ -168,7 +168,10 @@ export function ReconcileSection({ recon, summary }: { recon: Loadable<Reconcile
           {Math.abs(agentCny - taskPaid) < 0.005
             ? `等于三个模型全部任务的模型费之和（${cny(taskPaid, { digits: 4 })}），每一分钱都归到了具体的任务上。`
             : `其中 ${cny(taskPaid, { digits: 4 })} 归到了具体的任务上；另有 ${unlinked} 次调用、${cny(agentCny - taskPaid, { digits: 4 })} 没有对应的任务记录（任务级重跑时被丢弃的那一遍），这部分钱照样花了，这里单独列出，没有藏进任何一单。`}
-          {r.failed_calls > 0 && ` 全部调用里有 ${r.failed_calls} 次在平台侧失败（非 200），平台不计费。`}
+          {r.failed_calls > 0 &&
+            ` 全部调用里有 ${r.failed_calls} 次没有成功（平台返回 5xx，或转发等到超时），账本按 0 元记。${
+              hasBill ? (matched ? "上表逐行对平，说明这些请求平台没有计费。" : "平台有没有计费，要看上表的差额。") : "平台有没有计费，等账单抄录进来再核对。"
+            }`}
         </div>
       </Figure>
 

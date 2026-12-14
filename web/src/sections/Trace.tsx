@@ -10,7 +10,7 @@ function humanAfter(outcome: Outcome, s: Summary): string {
   const p = s.params;
   if (outcome === "resolved") return "之后不用再花钱";
   if (outcome === "wrong_action") return `之后要返工（${cny(p.rework_cost.value, { digits: 0 })}）并赔偿（${cny(p.compensation.value, { digits: 0 })}）`;
-  if (outcome === "correct_handoff") return `人工办理一单（${cny(p.handoff_cost.value, { digits: 0 })}），这是规则内的`;
+  if (outcome === "correct_handoff") return `人工办理一单（${cny(p.handoff_cost.value, { digits: 0 })}），结果无误，不算失败`;
   return `之后要人工接手一单（${cny(p.handoff_cost.value, { digits: 0 })}）`;
 }
 
@@ -75,7 +75,7 @@ function Detail({ run, id, summary }: { run: string; id: string; summary: Summar
                   <th className="r">未命中</th>
                   <th className="r">命中缓存</th>
                   <th className="r">输出</th>
-                  <th className="r">耗时</th>
+                  <th className="r wide-only">耗时</th>
                   <th className="r">费用（元）</th>
                 </tr>
               </thead>
@@ -89,7 +89,7 @@ function Detail({ run, id, summary }: { run: string; id: string; summary: Summar
                     <td className="r">{tokens(c.miss)}</td>
                     <td className="r">{tokens(c.hit)}</td>
                     <td className="r">{tokens(c.out)}</td>
-                    <td className="r">{(c.latency_ms / 1000).toFixed(1)}s</td>
+                    <td className="r wide-only">{(c.latency_ms / 1000).toFixed(1)}s</td>
                     <td className="r">{c.cost.toFixed(5)}</td>
                   </tr>
                 ))}
@@ -100,7 +100,7 @@ function Detail({ run, id, summary }: { run: string; id: string; summary: Summar
                   <td className="r">{tokens(t.tokens.miss)}</td>
                   <td className="r">{tokens(t.tokens.hit)}</td>
                   <td className="r">{tokens(t.tokens.out)}</td>
-                  <td className="r">{t.duration_s}s</td>
+                  <td className="r wide-only">{t.duration_s}s</td>
                   <td className="r">{t.cost.toFixed(5)}</td>
                 </tr>
               </tfoot>

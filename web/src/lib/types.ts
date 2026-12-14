@@ -58,7 +58,7 @@ export interface ModelSummary {
   calls_per_task: number;
   latency_p50_ms: number;
   model_cost: { paid: number; list: number; miss: number; hit: number; output: number; retry: number; on_failure: number };
-  ladder: { list_per_task: number; paid_per_task: number; paid_per_success: number | null; full_per_done: number | null };
+  ladder: { list_per_task: number; paid_per_task: number; paid_per_success: number | null; full_per_success: number | null; full_per_done: number | null };
   task_cost_p50: number;
   task_cost_max: number;
   breakdown: Breakdown;
@@ -72,6 +72,7 @@ export interface Summary {
   generated_at: string;
   models: ModelSummary[];
   breakeven: { cheap: string; rich: string; required_success_rate: number | null; observed: number }[];
+  handoff_overlap: { any: number; all: number; resolved_elsewhere: number };
   params: Record<keyof Params, ParamMeta>;
   outcome_labels: Record<Outcome, string>;
   success_outcomes: Outcome[];

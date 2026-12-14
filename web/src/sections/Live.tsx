@@ -1,7 +1,8 @@
 import { MonthCharts } from "../charts/lines";
 import { Figure } from "../charts/parts";
 import type { Loadable } from "../lib/data";
-import { cny, int, pct, wan } from "../lib/format";
+import { roi } from "../lib/calc";
+import { cny, int, pct, signedPct, wan } from "../lib/format";
 import type { Month, Summary } from "../lib/types";
 
 export function Live({ month, summary }: { month: Loadable<Month>; summary: Summary }) {
@@ -41,7 +42,7 @@ export function Live({ month, summary }: { month: Loadable<Month>; summary: Summ
           </button>
         </div>
       )}
-      {month.status === "ready" && <MonthBody month={month.data} nameOf={nameOf} />}
+      {month.status === "ready" && <MonthBody month={month.data} nameOf={nameOf} baseline={summary.params.human_baseline.value} />}
 
       <div className="prose block">
         <h3>线上没有标准答案，“办成”靠三路信号拼出来</h3>
@@ -72,7 +73,7 @@ export function Live({ month, summary }: { month: Loadable<Month>; summary: Summ
             </thead>
             <tbody>
               <tr>
-                <td>办成一单的全成本（终值）</td>
+                <td>办成一单的全成本（终值），以及它对比纯人工的 ROI</td>
                 <td>客户问的那个数，按周看趋势</td>
                 <td>连续两周上升，或超过纯人工基线</td>
                 <td>拆成模型费和失败代价，看是哪一头在涨</td>
@@ -123,7 +124,7 @@ export function Live({ month, summary }: { month: Loadable<Month>; summary: Summ
   );
 }
 
-function MonthBody({ month, nameOf }: { month: Month; nameOf: (m: string) => string }) {
+function MonthBody({ month, nameOf, baseline }: { month: Month; nameOf: (m: string) => string; baseline: number }) {
   const days = month.days;
   const settled = days.filter((d) => d.settled);
   const before = settled.filter((d) => d.day < month.switch.day);
@@ -153,10 +154,10 @@ function MonthBody({ month, nameOf }: { month: Month; nameOf: (m: string) => str
         sub={`每天约 ${int(month.base_volume)} 单，从实测任务里有放回抽样。隐性失败在之后 0 到 ${month.attribution_window_days} 天内陆续暴露。站在第 ${days.length} 天收盘时回看。`}
         note={`模拟数据，用途是演示看板的读法，不是对任何真实业务的预测。随机种子 ${month.seed}，仓库里可以重跑出同一张图。`}
       >
-        <MonthCharts month={month} nameOf={nameOf} />
+        <MonthCharts month={month} nameOf={nameOf} baseline={baseline} />
       </Figure>
       <div className="prose block">
-        <p>这张图里有三件事：</p>
+        <p>ROI 不用另画一张图：它等于（纯人工 − 办成一单的全成本）÷ 办成一单的全成本，黑线在“纯人工”那条横线下面就是正的，离得越远越高。把鼠标放到图上，每天的 ROI 在浮层里。这张图里有三件事：</p>
         <ol>
           <li>
             <strong>初报低估了多少。</strong>已结算的日子里，终值平均是当日初报的 <span className="num">{gap.toFixed(1)}</span> 倍。灰色虚线和黑线之间的那一段，就是当天看不见、过几天才冒出来的钱。最近 {month.attribution_window_days} 天的黑线还会继续往上走。
@@ -164,7 +165,8 @@ function MonthBody({ month, nameOf }: { month: Month; nameOf: (m: string) => str
           <li>
             <strong>换模型值不值，要等终值。</strong>第 {month.switch.day} 天从 {nameOf(month.switch.from)} 换成 {nameOf(month.switch.to)}，每任务模型费从 {cny(avg(before, (d) => d.model_cost_per_task))} 变成 {cny(avg(after, (d) => d.model_cost_per_task))}。只看账单，
             {avg(after, (d) => d.model_cost_per_task) > avg(before, (d) => d.model_cost_per_task) ? "这是一次涨价" : "这是一次降价"}。办成一单的全成本终值从 {cny(cBefore, { digits: 2 })} 变成 {cny(cAfter, { digits: 2 })}
-            {cAfter < cBefore ? `，按换后的日均量折算，每月少花约 ${wan(saved)}。` : `，每单反而多花 ${cny(cAfter - cBefore, { digits: 2 })}。这次切换不该做。`}
+            ，对比纯人工的 ROI 从 {signedPct(roi(cBefore, baseline))} 变成 {signedPct(roi(cAfter, baseline))}
+            {cAfter < cBefore ? `。按换后的日均量折算，每月少花约 ${wan(saved)}。` : `，每单反而多花 ${cny(cAfter - cBefore, { digits: 2 })}。这次切换不该做。`}
           </li>
           <li>
             <strong>缓存事故只有模型费看得见。</strong>第 {month.incident.days.join("、")} 天命中率从 {pct(avg(ref, (d) => d.cache_hit_rate))} 掉到 {pct(avg(inc, (d) => d.cache_hit_rate))}，每任务模型费从 {cny(mBase)} 涨到 {cny(mInc)}，两天多花约 {cny(extra, { digits: 0 })}。同期办成一单的全成本初报从 {cny(cRefFirst, { digits: 2 })} 变成 {cny(cIncFirst, { digits: 2 })}，混在日常波动里不起眼。所以缓存命中率要单独设报警，不能指望总成本曲线把它带出来。

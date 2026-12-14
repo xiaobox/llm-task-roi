@@ -141,7 +141,7 @@ export function Measured({ summary, recon }: { summary: Summary; recon: Reconcil
         <div className="fig-note">
           “报错后重来”指工具返回错误之后紧接着的那次模型调用，三个模型合计 {cny(retry, { digits: 2 })}，占实付的 {pct(retry / paid, 1)}。
           {recon && recon.failed_calls > 0
-            ? ` 另有 ${recon.failed_calls} 次请求在平台侧失败（非 200），平台不计费，账本里照样留了记录。`
+            ? ` 另有 ${recon.failed_calls} 次请求没有成功（平台返回 5xx，或转发等到超时），账本里照样留了记录，有没有被计费见“对账”。`
             : " 全程没有平台侧失败的请求。"}
           {retry / paid < 0.05 ? "重试在这次实测里是小头；" : ""}在限流严重或网络不稳的线上环境，这一项会更高，算法不变。
         </div>

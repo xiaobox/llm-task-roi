@@ -174,6 +174,7 @@ def model_summary(run_cfg: dict, tasks: list[Task], params: Params, price) -> di
             "list_per_task": r(listed / n) if n else None,  # 照价目表估：不算缓存
             "paid_per_task": r(paid / n) if n else None,  # 账单 ÷ 任务数
             "paid_per_success": r(b.model_per_success),  # 账单 ÷ Agent 成功数
+            "full_per_success": r(b.total / b.n_success) if b.n_success else None,  # 全部花费 ÷ Agent 成功数（分子分母不配对，仅作对照）
             "full_per_done": r(b.per_done),  # 全部花费 ÷ 最终办成数
         },
         "task_cost_p50": r(statistics.median(costs)) if costs else None,
@@ -210,6 +211,18 @@ def main() -> int:
         dump(OUT / f"tasks/{run_cfg['run']}.json", [task_summary(t, purposes) for t in tasks])
         for t in tasks:
             dump(OUT / f"task/{run_cfg['run']}/{t.task_id}.json", task_detail(t, purposes))
+
+    # “转人工，结果无误”在几个模型之间重合多少：这笔人工钱是不是谁来都要付
+    by_task: dict[str, list[str]] = {}
+    for m in models:
+        for t in tasks_by_run[m["run"]]:
+            by_task.setdefault(t.task_id, []).append(classify(t))
+    with_handoff = [v for v in by_task.values() if "correct_handoff" in v]
+    handoff_overlap = {
+        "any": len(with_handoff),
+        "all": sum(1 for v in with_handoff if all(o == "correct_handoff" for o in v)),
+        "resolved_elsewhere": sum(1 for v in with_handoff if "resolved" in v),
+    }
 
     # 两两打平点：便宜的那个要做到多高的成功率
     ordered = sorted(models, key=lambda m: m["price"]["input"])
@@ -276,6 +289,7 @@ def main() -> int:
             "generated_at": datetime.now(BJ).isoformat(timespec="seconds"),
             "models": models,
             "breakeven": pairs,
+            "handoff_overlap": handoff_overlap,
             "params": cfg["params"],
             "outcome_labels": LABELS,
             "success_outcomes": sorted(SUCCESS),

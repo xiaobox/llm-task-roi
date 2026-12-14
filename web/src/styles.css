@@ -317,3 +317,6 @@ pre.cmd { margin: var(--s2) 0 0; padding: var(--s3); background: var(--plane); b
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* 窄屏下调用明细表去掉耗时一列，让费用留在屏幕内 */
+@media (max-width: 560px) { table.data .wide-only { display: none; } }

@@ -33,6 +33,14 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
   for (let i = 0; i < base.length; i++) for (let j = i + 1; j < base.length; j++) if (!overlap(base[i].model, base[j].model)) separated.push([base[i].model, base[j].model]);
   const modelShareMax = Math.max(...base.map((i) => modelCost(i.b) / i.b.total));
   const wrongCost = params.rework_cost + params.compensation;
+  // 最省的那个模型，全成本的区间有没有跨过纯人工
+  const bestCi = best.model.cpst_ci;
+  const bestStraddles = bestCi !== null && bestCi[0] < params.human_baseline && bestCi[1] > params.human_baseline;
+  // 两种分母（Agent 成功数 / 最终办成数）下，排名和“比人工省还是贵”是否一致
+  const perSuccess = (i: (typeof base)[number]) => (i.b.n_success ? i.b.total / i.b.n_success : Infinity);
+  const sameRank = [...base].sort((a, b) => perSuccess(a) - perSuccess(b)).every((i, k) => i.model.run === ranked[k].model.run);
+  const flipped = base.filter((i) => perSuccess(i) > params.human_baseline !== (i.b.per_done ?? 0) > params.human_baseline);
+  const ho = summary.handoff_overlap;
 
   return (
     <section className="chapter" id="answer">
@@ -87,6 +95,9 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
               {overHuman.length > 0
                 ? `比人工贵的原因不在模型费，在办错之后的返工和赔偿：办错一单要付 ${cny(wrongCost, { digits: 0 })}，抵得上 ${Math.round(wrongCost / params.human_baseline)} 单的人工。`
                 : `${base.length} 个模型都比纯人工省，差别在省多少。`}
+              {bestStraddles && bestCi && bestRoi !== null && bestRoi >= 0
+                ? ` ${best.model.name} 的“省”还没有站稳：它全成本的 95% 区间是 ${cny(bestCi[0], { digits: 2 })} 到 ${cny(bestCi[1], { digits: 2 })}，跨过了纯人工的 ${cny(params.human_baseline, { digits: 0 })}。`
+                : ""}{" "}
               人工、返工、赔偿这几个数是假设值，可以改成你自己的。
             </span>
           </span>
@@ -106,11 +117,11 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
 
       <Figure
         tag="assume"
-        title="办成一单的钱花在哪：灰色是正常开销，红色是失败带来的"
+        title="办成一单的钱花在哪：灰色是没出错时的开销，红色是失败带来的"
         sub={`${base.length} 个模型各 ${base[0].model.n} 个任务，金额摊到每一单。人工接手 ${cny(params.handoff_cost, { digits: 0 })}、返工 ${cny(params.rework_cost, { digits: 0 })}、赔偿 ${cny(params.compensation, { digits: 0 })} 是假设值。`}
         note={
           <>
-            “规则内转人工”是按业务规则 Agent 不该办、它也确实转给了人工的单，这笔人工钱用哪个模型都要付。
+            “转人工（结果无误）”指 Agent 把单转给了人工、订单最终状态和标准答案一致。这笔人工钱不算失败，但也随模型变：出现过这种情况的 {ho.any} 个任务里，{base.length} 个模型都转了人工的只有 {ho.all} 个，有 {ho.resolved_elsewhere} 个被别的模型不转人工就办成了。{" "}
             {modelShareMax < 0.1 && "最左边的深灰色是模型费，窄得快看不见，因为它每单只有几分到几毛钱。"}
           </>
         }
@@ -118,7 +129,17 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
         <CompositionBars items={base} baseline={params.human_baseline} />
       </Figure>
 
-      <Figure tag="real" title="四种算法，一步步接近客户问的那个数" sub="单位：元。前三行只用账单就能算；最后一行还需要知道每个任务的结果，以及失败之后花了多少人工。">
+      <Figure
+        tag="real"
+        title="五种算法，最后一种才是客户问的那个数"
+        sub="单位：元。前三行只用账单就能算；后两行还需要知道每个任务的结果，以及失败之后花了多少人工。最后一行下面的小字是 95% 区间。"
+        note={
+          <>
+            倒数第二行是“单个成功任务成本”最常见的写法：全部花费除以 Agent 自己办成的单数。它把人工办完的那些单的钱算进了分子，却没把这些单算进分母，所以比最后一行高。这一次两种分母下，模型的排名{sameRank ? "一样" : "不一样"}，
+            {flipped.length === 0 ? "和纯人工比谁省谁贵也一样" : `${flipped.map((i) => i.model.name).join("、")} 和纯人工比的结论会反过来`}。为什么用最后一行，见“口径”。
+          </>
+        }
+      >
         <div className="table-scroll">
           <table className="data" style={{ minWidth: 640 }}>
             <thead>
@@ -165,6 +186,17 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
                   </td>
                 ))}
               </tr>
+              <tr>
+                <td>
+                  全部花费 ÷ Agent 成功数
+                  <small>加上人工接手、返工、赔偿；分母只算 Agent 自己办成的</small>
+                </td>
+                {base.map((i) => (
+                  <td key={i.model.run} className="r">
+                    {cny(i.model.ladder.full_per_success)}
+                  </td>
+                ))}
+              </tr>
               <tr className="emph">
                 <td>
                   办成一单的全成本
@@ -173,6 +205,11 @@ export function Answer({ summary, base, params }: { summary: Summary; base: Item
                 {base.map((i) => (
                   <td key={i.model.run} className={`r${i.model.run === best.model.run ? " best" : ""}`}>
                     {cny(i.b.per_done)}
+                    {i.model.cpst_ci && (
+                      <small className="num">
+                        {i.model.cpst_ci[0].toFixed(2)}–{i.model.cpst_ci[1].toFixed(2)}
+                      </small>
+                    )}
                   </td>
                 ))}
               </tr>

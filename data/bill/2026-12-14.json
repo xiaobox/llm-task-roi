@@ -1,0 +1,13 @@
+{
+  "source": "硅基流动控制台“费用明细”，按天、明细视图，日期 2026-12-14",
+  "captured_at": "2026-12-14 20:25",
+  "granularity": "天 × 密钥 × 模型",
+  "note": "账户余额在正式采集前是 ¥70.699，采集后是 ¥39.1874，减少 ¥31.5116；当天账单里另有 ¥0.1844 是采集前调试时花的，两者相加等于账单合计。",
+  "rows": [
+    {"day": "2026-12-14", "model": "Pro/deepseek-ai/DeepSeek-V3.2", "ktokens": 2606.8560, "amount": 5.6337},
+    {"day": "2026-12-14", "model": "Qwen/Qwen3-8B", "ktokens": 0.2040, "amount": 0.0000},
+    {"day": "2026-12-14", "model": "deepseek-ai/DeepSeek-V3.2", "ktokens": 6999.0300, "amount": 5.4098},
+    {"day": "2026-12-14", "model": "zai-org/GLM-5.3", "ktokens": 4405.4850, "amount": 18.7585},
+    {"day": "2026-12-14", "model": "zai-org/GLM-5.3-Flash", "ktokens": 4974.0140, "amount": 1.8940}
+  ]
+}
