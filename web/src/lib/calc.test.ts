@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vectors from "../../../tests/vectors/metrics.json";
-import { breakeven, cpst, cpstCurve, roi } from "./calc";
+import { breakeven, cpst, cpstCurve, intercept, perFinal, rates, roi } from "./calc";
 import type { Params, Row } from "./types";
 
 describe("与 Python 管线共用的测试向量", () => {
@@ -11,6 +11,25 @@ describe("与 Python 管线共用的测试向量", () => {
         if (want === null) expect(got[key]).toBeNull();
         else expect(got[key]).toBeCloseTo(want as number, 6);
       }
+    });
+  }
+  for (const c of vectors.rates) {
+    it(c.name, () => {
+      const got = rates(c.rows as Row[], c.unresolved) as Record<string, number | null>;
+      for (const [key, want] of Object.entries(c.expect)) expect(got[key]).toBeCloseTo(want as number, 9);
+    });
+  }
+  for (const c of vectors.per_final) {
+    it(c.name, () => {
+      const got = perFinal(cpst(c.rows as Row[], c.params as Params), c.unresolved);
+      if (c.expect === null) expect(got).toBeNull();
+      else expect(got).toBeCloseTo(c.expect, 9);
+    });
+  }
+  for (const c of vectors.intercept) {
+    it(c.name, () => {
+      const got = cpst(intercept(c.rows as Row[], c.indices), c.params as Params) as unknown as Record<string, number>;
+      for (const [key, want] of Object.entries(c.expect)) expect(got[key]).toBeCloseTo(want as number, 6);
     });
   }
   for (const c of vectors.breakeven) {

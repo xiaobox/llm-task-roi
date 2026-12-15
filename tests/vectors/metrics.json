@@ -1,352 +1,742 @@
 {
-  "note": "Python 管线和前端计算器共用的测试向量。rows 是 [结果, 模型费]。",
-  "cases": [
-    {
-      "name": "四个任务手算",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "resolved",
-          0.1
-        ],
-        [
-          "resolved",
-          0.2
-        ],
-        [
-          "wrong_action",
-          0.3
-        ],
-        [
-          "unneeded_handoff",
-          0.4
-        ]
-      ],
-      "expect": {
-        "n": 4,
-        "n_success": 2,
-        "model_on_success": 0.3,
-        "model_on_failure": 0.7,
-        "handoff_planned": 0,
-        "handoff_failure": 8,
-        "rework": 20,
-        "compensation": 50,
-        "total": 79.0,
-        "per_done": 19.75,
-        "model_per_success": 0.5
-      }
-    },
-    {
-      "name": "八折只作用于模型费",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 0.8,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "resolved",
-          1.0
-        ],
-        [
-          "not_done",
-          1.0
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 1,
-        "model_on_success": 0.8,
-        "model_on_failure": 0.8,
-        "handoff_planned": 0,
-        "handoff_failure": 8,
-        "rework": 0,
-        "compensation": 0,
-        "total": 9.6,
-        "per_done": 4.8,
-        "model_per_success": 1.6
-      }
-    },
-    {
-      "name": "转人工且结果无误算成功，人工钱单独记，不记成“失败后接手”",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "correct_handoff",
-          0.5
-        ],
-        [
-          "aborted",
-          0.5
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 1,
-        "model_on_success": 0.5,
-        "model_on_failure": 0.5,
-        "handoff_planned": 8,
-        "handoff_failure": 8,
-        "rework": 0,
-        "compensation": 0,
-        "total": 17.0,
-        "per_done": 8.5,
-        "model_per_success": 1.0
-      }
-    },
-    {
-      "name": "办对但告知有误算失败，付一次人工，不付赔偿",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "resolved",
-          0.2
-        ],
-        [
-          "info_gap",
-          0.3
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 1,
-        "model_on_success": 0.2,
-        "model_on_failure": 0.3,
-        "handoff_planned": 0,
-        "handoff_failure": 8,
-        "rework": 0,
-        "compensation": 0,
-        "total": 8.5,
-        "per_done": 4.25,
-        "model_per_success": 0.5
-      }
-    },
-    {
-      "name": "没有成功任务：全成本仍有定义，模型费÷成功数没有",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "not_done",
-          0.2
-        ],
-        [
-          "wrong_action",
-          0.2
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 0,
-        "model_on_success": 0,
-        "model_on_failure": 0.4,
-        "handoff_planned": 0,
-        "handoff_failure": 8,
-        "rework": 20,
-        "compensation": 50,
-        "total": 78.4,
-        "per_done": 39.2,
-        "model_per_success": null
-      }
-    },
-    {
-      "name": "人工成本全为零",
-      "params": {
-        "handoff_cost": 0,
-        "rework_cost": 0,
-        "compensation": 0,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "resolved",
-          0.1
-        ],
-        [
-          "not_done",
-          0.3
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 1,
-        "model_on_success": 0.1,
-        "model_on_failure": 0.3,
-        "handoff_planned": 0,
-        "handoff_failure": 0,
-        "rework": 0,
-        "compensation": 0,
-        "total": 0.4,
-        "per_done": 0.2,
-        "model_per_success": 0.4
-      }
-    },
-    {
-      "name": "模型免费、一半转人工：全成本是人工的一半，不是打平",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [
-        [
-          "resolved",
-          0.0
-        ],
-        [
-          "unneeded_handoff",
-          0.0
-        ]
-      ],
-      "expect": {
-        "n": 2,
-        "n_success": 1,
-        "total": 8.0,
-        "per_done": 4.0,
-        "model_per_success": 0.0
-      }
-    },
-    {
-      "name": "没有任务",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "rows": [],
-      "expect": {
-        "n": 0,
-        "n_success": 0,
-        "total": 0,
-        "per_done": null,
-        "model_per_success": null
-      }
-    }
-  ],
-  "breakeven": [
-    {
-      "name": "便宜模型要到 0.625 才打平",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "cheap": [
-        [
-          "resolved",
-          0.0
-        ],
-        [
-          "not_done",
-          0.0
-        ]
-      ],
-      "rich": [
-        [
-          "resolved",
-          1.0
-        ],
-        [
-          "resolved",
-          1.0
-        ],
-        [
-          "resolved",
-          1.0
-        ],
-        [
-          "not_done",
-          1.0
-        ]
-      ],
-      "note": "贵模型全成本 = (4 + 8) / 4 = 3；便宜模型 f(s) = 8(1 − s) = 3 → s = 0.625",
-      "expect": 0.625
-    },
-    {
-      "name": "贵模型全对且几乎免费，便宜模型到 100% 也追不上",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "cheap": [
-        [
-          "resolved",
-          1.0
-        ],
-        [
-          "not_done",
-          1.0
-        ]
-      ],
-      "rich": [
-        [
-          "resolved",
-          0.01
-        ]
-      ],
-      "expect": null
-    },
-    {
-      "name": "贵模型比便宜模型全错还贵，便宜模型怎样都更省",
-      "params": {
-        "handoff_cost": 8,
-        "rework_cost": 20,
-        "compensation": 50,
-        "discount": 1,
-        "human_baseline": 8
-      },
-      "cheap": [
-        [
-          "resolved",
-          0.1
-        ],
-        [
-          "not_done",
-          0.1
-        ]
-      ],
-      "rich": [
-        [
-          "wrong_action",
-          1.0
-        ]
-      ],
-      "expect": 0
-    }
-  ]
+ "note": "Python 管线和前端计算器共用的测试向量。rows 是 [结果, 模型费]。",
+ "cases": [
+  {
+   "name": "四个任务手算",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "resolved",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ]
+   ],
+   "expect": {
+    "n": 4,
+    "n_success": 2,
+    "model_on_success": 0.3,
+    "model_on_failure": 0.7,
+    "handoff_planned": 0,
+    "handoff_failure": 8,
+    "rework": 20,
+    "compensation": 50,
+    "total": 79.0,
+    "per_done": 19.75,
+    "model_per_success": 0.5
+   }
+  },
+  {
+   "name": "八折只作用于模型费",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 0.8,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "resolved",
+     1.0
+    ],
+    [
+     "not_done",
+     1.0
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 1,
+    "model_on_success": 0.8,
+    "model_on_failure": 0.8,
+    "handoff_planned": 0,
+    "handoff_failure": 8,
+    "rework": 0,
+    "compensation": 0,
+    "total": 9.6,
+    "per_done": 4.8,
+    "model_per_success": 1.6
+   }
+  },
+  {
+   "name": "转人工且结果无误算成功，人工钱单独记，不记成“失败后接手”",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "correct_handoff",
+     0.5
+    ],
+    [
+     "aborted",
+     0.5
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 1,
+    "model_on_success": 0.5,
+    "model_on_failure": 0.5,
+    "handoff_planned": 8,
+    "handoff_failure": 8,
+    "rework": 0,
+    "compensation": 0,
+    "total": 17.0,
+    "per_done": 8.5,
+    "model_per_success": 1.0
+   }
+  },
+  {
+   "name": "办对但告知有误算失败，付一次人工，不付赔偿",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "resolved",
+     0.2
+    ],
+    [
+     "info_gap",
+     0.3
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 1,
+    "model_on_success": 0.2,
+    "model_on_failure": 0.3,
+    "handoff_planned": 0,
+    "handoff_failure": 8,
+    "rework": 0,
+    "compensation": 0,
+    "total": 8.5,
+    "per_done": 4.25,
+    "model_per_success": 0.5
+   }
+  },
+  {
+   "name": "没有成功任务：全成本仍有定义，模型费÷成功数没有",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "not_done",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.2
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 0,
+    "model_on_success": 0,
+    "model_on_failure": 0.4,
+    "handoff_planned": 0,
+    "handoff_failure": 8,
+    "rework": 20,
+    "compensation": 50,
+    "total": 78.4,
+    "per_done": 39.2,
+    "model_per_success": null
+   }
+  },
+  {
+   "name": "人工成本全为零",
+   "params": {
+    "handoff_cost": 0,
+    "rework_cost": 0,
+    "compensation": 0,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "not_done",
+     0.3
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 1,
+    "model_on_success": 0.1,
+    "model_on_failure": 0.3,
+    "handoff_planned": 0,
+    "handoff_failure": 0,
+    "rework": 0,
+    "compensation": 0,
+    "total": 0.4,
+    "per_done": 0.2,
+    "model_per_success": 0.4
+   }
+  },
+  {
+   "name": "模型免费、一半转人工：全成本是人工的一半，不是打平",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [
+    [
+     "resolved",
+     0.0
+    ],
+    [
+     "unneeded_handoff",
+     0.0
+    ]
+   ],
+   "expect": {
+    "n": 2,
+    "n_success": 1,
+    "total": 8.0,
+    "per_done": 4.0,
+    "model_per_success": 0.0
+   }
+  },
+  {
+   "name": "没有任务",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "rows": [],
+   "expect": {
+    "n": 0,
+    "n_success": 0,
+    "total": 0,
+    "per_done": null,
+    "model_per_success": null
+   }
+  }
+ ],
+ "breakeven": [
+  {
+   "name": "便宜模型要到 0.625 才打平",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "cheap": [
+    [
+     "resolved",
+     0.0
+    ],
+    [
+     "not_done",
+     0.0
+    ]
+   ],
+   "rich": [
+    [
+     "resolved",
+     1.0
+    ],
+    [
+     "resolved",
+     1.0
+    ],
+    [
+     "resolved",
+     1.0
+    ],
+    [
+     "not_done",
+     1.0
+    ]
+   ],
+   "note": "贵模型全成本 = (4 + 8) / 4 = 3；便宜模型 f(s) = 8(1 − s) = 3 → s = 0.625",
+   "expect": 0.625
+  },
+  {
+   "name": "贵模型全对且几乎免费，便宜模型到 100% 也追不上",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "cheap": [
+    [
+     "resolved",
+     1.0
+    ],
+    [
+     "not_done",
+     1.0
+    ]
+   ],
+   "rich": [
+    [
+     "resolved",
+     0.01
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "name": "贵模型比便宜模型全错还贵，便宜模型怎样都更省",
+   "params": {
+    "handoff_cost": 8,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 8
+   },
+   "cheap": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "not_done",
+     0.1
+    ]
+   ],
+   "rich": [
+    [
+     "wrong_action",
+     1.0
+    ]
+   ],
+   "expect": 0
+  }
+ ],
+ "rates": [
+  {
+   "name": "五个任务：2 单办对、1 单正确转人工、1 单办错、1 单不该转却转了",
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "correct_handoff",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ],
+    [
+     "resolved",
+     0.1
+    ]
+   ],
+   "unresolved": 0,
+   "expect": {
+    "pass_rate": 0.6,
+    "auto_rate": 0.4,
+    "final_rate": 1.0
+   }
+  },
+  {
+   "name": "同上，人工接手后仍有 1 单没办成",
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "correct_handoff",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ],
+    [
+     "resolved",
+     0.1
+    ]
+   ],
+   "unresolved": 1,
+   "expect": {
+    "pass_rate": 0.6,
+    "auto_rate": 0.4,
+    "final_rate": 0.8
+   }
+  }
+ ],
+ "per_final": [
+  {
+   "name": "五个任务，全部最终办成：等于 per_done",
+   "params": {
+    "handoff_cost": 10,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 10
+   },
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "correct_handoff",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ],
+    [
+     "resolved",
+     0.1
+    ]
+   ],
+   "unresolved": 0,
+   "expect": 18.22
+  },
+  {
+   "name": "五个任务，2 单最终没办成：钱照花，分母只算 3 单",
+   "params": {
+    "handoff_cost": 10,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 10
+   },
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "correct_handoff",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ],
+    [
+     "resolved",
+     0.1
+    ]
+   ],
+   "unresolved": 2,
+   "expect": 30.366666666666664
+  },
+  {
+   "name": "全部没办成：没有分母",
+   "params": {
+    "handoff_cost": 10,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 10
+   },
+   "rows": [
+    [
+     "resolved",
+     0.1
+    ],
+    [
+     "correct_handoff",
+     0.2
+    ],
+    [
+     "wrong_action",
+     0.3
+    ],
+    [
+     "unneeded_handoff",
+     0.4
+    ],
+    [
+     "resolved",
+     0.1
+    ]
+   ],
+   "unresolved": 5,
+   "expect": null
+  }
+ ],
+ "intercept": [
+  {
+   "name": "DeepSeek-V3.2 实测 50 单，第 48 单在取消前被拦下转人工",
+   "params": {
+    "handoff_cost": 10,
+    "rework_cost": 20,
+    "compensation": 50,
+    "discount": 1,
+    "human_baseline": 10
+   },
+   "rows": [
+    [
+     "resolved",
+     0.06832
+    ],
+    [
+     "wrong_action",
+     0.08971
+    ],
+    [
+     "resolved",
+     0.10589
+    ],
+    [
+     "correct_handoff",
+     0.05184
+    ],
+    [
+     "correct_handoff",
+     0.09354
+    ],
+    [
+     "wrong_action",
+     0.09279
+    ],
+    [
+     "correct_handoff",
+     0.02994
+    ],
+    [
+     "wrong_action",
+     0.11505
+    ],
+    [
+     "wrong_action",
+     0.13837
+    ],
+    [
+     "unneeded_handoff",
+     0.07935
+    ],
+    [
+     "wrong_action",
+     0.19294
+    ],
+    [
+     "resolved",
+     0.06278
+    ],
+    [
+     "resolved",
+     0.0718
+    ],
+    [
+     "correct_handoff",
+     0.07181
+    ],
+    [
+     "unneeded_handoff",
+     0.01266
+    ],
+    [
+     "resolved",
+     0.09772
+    ],
+    [
+     "resolved",
+     0.0789
+    ],
+    [
+     "wrong_action",
+     0.15334
+    ],
+    [
+     "resolved",
+     0.20395
+    ],
+    [
+     "resolved",
+     0.05328
+    ],
+    [
+     "resolved",
+     0.09472
+    ],
+    [
+     "wrong_action",
+     0.13723
+    ],
+    [
+     "resolved",
+     0.07163
+    ],
+    [
+     "wrong_action",
+     0.15159
+    ],
+    [
+     "resolved",
+     0.16405
+    ],
+    [
+     "wrong_action",
+     0.07144
+    ],
+    [
+     "correct_handoff",
+     0.04648
+    ],
+    [
+     "correct_handoff",
+     0.12436
+    ],
+    [
+     "correct_handoff",
+     0.0631
+    ],
+    [
+     "wrong_action",
+     0.12165
+    ],
+    [
+     "resolved",
+     0.08769
+    ],
+    [
+     "wrong_action",
+     0.19046
+    ],
+    [
+     "resolved",
+     0.18314
+    ],
+    [
+     "wrong_action",
+     0.1251
+    ],
+    [
+     "correct_handoff",
+     0.14851
+    ],
+    [
+     "wrong_action",
+     0.15963
+    ],
+    [
+     "resolved",
+     0.03209
+    ],
+    [
+     "unneeded_handoff",
+     0.14525
+    ],
+    [
+     "correct_handoff",
+     0.09663
+    ],
+    [
+     "unneeded_handoff",
+     0.22108
+    ],
+    [
+     "resolved",
+     0.02548
+    ],
+    [
+     "correct_handoff",
+     0.13285
+    ],
+    [
+     "wrong_action",
+     0.19135
+    ],
+    [
+     "resolved",
+     0.10533
+    ],
+    [
+     "wrong_action",
+     0.17162
+    ],
+    [
+     "resolved",
+     0.06615
+    ],
+    [
+     "correct_handoff",
+     0.01555
+    ],
+    [
+     "wrong_action",
+     0.03046
+    ],
+    [
+     "wrong_action",
+     0.13916
+    ],
+    [
+     "correct_handoff",
+     0.04756
+    ]
+   ],
+   "indices": [
+    48
+   ],
+   "expect": {
+    "total": 1295.22532,
+    "per_done": 25.9045064,
+    "n_success": 30
+   }
+  }
+ ]
 }

@@ -152,3 +152,42 @@ def roi(per_done: float | None, human_baseline: float) -> float | None:
     if not per_done:
         return None
     return (human_baseline - per_done) / per_done
+
+
+def rates(rows: list[Row], unresolved: int = 0) -> dict[str, float | None]:
+    """三个成功率，分母都是任务总数，回答的是三个不同的问题。
+
+    - pass_rate  模型评测通过率：Agent 按规则把事办对，包括该转人工时正确地转了。给研发看。
+    - auto_rate  自动解决率：全程没有人工介入就办对的。决定省下多少坐席工时。
+    - final_rate 最终业务成功率：经过人工接手、返工之后，业务上最终办成的。给业务和财务看。
+
+    unresolved 是人工接手后仍没办成的单数。本场景假设人工全部兜底，取 0：这是假设，不是测出来的。
+    """
+    n = len(rows)
+    if not n:
+        return {"pass_rate": None, "auto_rate": None, "final_rate": None}
+    return {
+        "pass_rate": sum(1 for o, _ in rows if o in SUCCESS) / n,
+        "auto_rate": sum(1 for o, _ in rows if o == "resolved") / n,
+        "final_rate": (n - unresolved) / n,
+    }
+
+
+def per_final(b: Breakdown, unresolved: int = 0) -> float | None:
+    """每成功完成一单的成本，分母只算最终办成的单。
+
+    没办成的单，钱照样花了（留在分子里），只是不进分母。unresolved = 0 时等于 per_done。
+    同一项业务任务无论重试、转手多少次，在分母里只算一次。
+    """
+    done = b.n - unresolved
+    return b.total / done if done > 0 else None
+
+
+def intercept(rows: list[Row], indices: list[int]) -> list[Row]:
+    """反事实：把指定的“办错”单改成在写操作前被拦下、转给人工。
+
+    模型费不变（调用已经发生），返工和赔偿换成一次人工接手。拦截机制本身的成本不在这里，需另计。
+    """
+    picked = set(indices)
+    return [("correct_handoff", c) if i in picked and o == "wrong_action" else (o, c) for i, (o, c) in enumerate(rows)]
+

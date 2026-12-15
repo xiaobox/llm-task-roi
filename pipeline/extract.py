@@ -79,6 +79,7 @@ class Task:
     transferred: bool = False
     writes: list[str] = field(default_factory=list)  # 成功执行的写操作
     tool_errors: int = 0
+    gold_actions: list[dict] = field(default_factory=list)  # 标准答案的动作，含参数（规则校验重放用）
 
     @property
     def cost(self) -> CallCost:
@@ -187,6 +188,7 @@ def build_events(ledger_dir: Path, runs_dir: Path, prices: dict[str, Price]) -> 
                 purpose=((tdef.get("description") or {}).get("purpose") or ""),
                 expected_actions=[a["name"] for a in ((tdef.get("evaluation_criteria") or {}).get("actions") or [])],
                 messages=sim.get("messages") or [],
+                gold_actions=list((tdef.get("evaluation_criteria") or {}).get("actions") or []),
             )
             pending_error = False
             pending_writes: dict[str, str] = {}

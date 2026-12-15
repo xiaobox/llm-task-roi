@@ -15,7 +15,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .extract import WRITE_TOOLS, HANDOFF_TOOL, Events, Task, build_events
-from .metrics import Params, bootstrap_ci, breakeven, cpst, roi, wilson
+from .guard import RULES as GUARD_RULES, load_status, read_only_ids, summarize as guard_summary
+from .metrics import Params, bootstrap_ci, breakeven, cpst, intercept, per_final, rates, roi, wilson
 from .outcomes import LABELS, OUTCOMES, SILENT_FAILURES, SUCCESS, classify
 from .prices import load_prices
 from .reconcile import BillRow, by_category, category, reconcile
@@ -131,6 +132,50 @@ def task_detail(t: Task, purposes: dict[str, str]) -> dict:
     }
 
 
+def call_kinds(t: Task) -> dict[int, str]:
+    """每次调用做了什么：w 改订单（写操作）、h 转人工、r 查询、t 只回了话。
+
+    以模型返回里带的工具调用为准。对不上任何一条回复的调用（例如超时后重发的那次）不在这里，
+    由调用方记成 e。
+    """
+    by_rid = {c.response_id: c for c in t.agent_calls}
+    kinds: dict[int, str] = {}
+    for m in t.messages:
+        if m.get("role") != "assistant":
+            continue
+        rid = (m.get("raw_data") or {}).get("id") if isinstance(m.get("raw_data"), dict) else None
+        call = by_rid.get(rid)
+        if call is None:
+            continue
+        names = [tc.get("name") for tc in m.get("tool_calls") or []]
+        if any(n in WRITE_TOOLS for n in names):
+            kinds[call.seq] = "w"
+        elif HANDOFF_TOOL in names:
+            kinds[call.seq] = "h"
+        elif names:
+            kinds[call.seq] = "r"
+        else:
+            kinds[call.seq] = "t"
+    return kinds
+
+
+def call_map(run: str, tasks: list[Task], purposes: dict[str, str]) -> dict:
+    """全局图用的精简调用表：一个模型的全部任务，每单的每次调用（序号、实付、做了什么）。"""
+    out = []
+    for t in tasks:
+        kinds = call_kinds(t)
+        out.append(
+            {
+                "id": t.task_id,
+                "o": classify(t),
+                "p": purposes.get(t.task_id) or t.purpose,
+                "x": [a for a in t.expected_actions if a in WRITE_TOOLS],  # 标准答案里本该有的写操作
+                "c": [[c.seq, r(c.cost.total, 6), kinds.get(c.seq, "e")] for c in t.agent_calls],
+            }
+        )
+    return {"run": run, "tasks": out}
+
+
 def model_summary(run_cfg: dict, tasks: list[Task], params: Params, price) -> dict:
     rows = [(classify(t), t.cost.total) for t in tasks]
     n = len(rows)
@@ -211,6 +256,7 @@ def main() -> int:
         dump(OUT / f"tasks/{run_cfg['run']}.json", [task_summary(t, purposes) for t in tasks])
         for t in tasks:
             dump(OUT / f"task/{run_cfg['run']}/{t.task_id}.json", task_detail(t, purposes))
+        dump(OUT / f"map/{run_cfg['run']}.json", call_map(run_cfg["run"], tasks, purposes))
 
     # “转人工，结果无误”在几个模型之间重合多少：这笔人工钱是不是谁来都要付
     by_task: dict[str, list[str]] = {}
@@ -223,6 +269,24 @@ def main() -> int:
         "all": sum(1 for v in with_handoff if all(o == "correct_handoff" for o in v)),
         "resolved_elsewhere": sum(1 for v in with_handoff if "resolved" in v),
     }
+
+    # 改单前的规则校验：在实测的每一次写操作前重放（推演）
+    status = load_status(ROOT / "data/env/flight-status.json")
+    guard_runs = {}
+    for m in models:
+        tasks = sorted(tasks_by_run[m["run"]], key=lambda t: int(t.task_id))
+        g = guard_summary(tasks, status)
+        rows = [tuple(x) for x in m["rows"]]
+        pos = {t.task_id: i for i, t in enumerate(tasks)}
+        rows = intercept(rows, [pos[c["id"]] for c in g["caught"]])
+        rows = [("unneeded_handoff", c) if any(pos[f["id"]] == i and o == "resolved" for f in g["false_block"]) else (o, c) for i, (o, c) in enumerate(rows)]
+        g["per_done"] = r(cpst(rows, params).per_done)
+        # 只查不改：要改单的都转人工
+        ro = set(read_only_ids(tasks))
+        ro_rows = [("correct_handoff", c) if tasks[i].task_id in ro else (o, c) for i, (o, c) in enumerate(tuple(x) for x in m["rows"])]
+        g["readonly"] = sorted(ro, key=int)
+        g["readonly_per_done"] = r(cpst(ro_rows, params).per_done)
+        guard_runs[m["run"]] = g
 
     # 两两打平点：便宜的那个要做到多高的成功率
     ordered = sorted(models, key=lambda m: m["price"]["input"])
@@ -265,6 +329,30 @@ def main() -> int:
         },
     )
 
+    # 07 节展示的那一条原始记账记录：第 48 单里执行取消的那次调用，原样输出
+    sample_trace = cfg.get("ledger_sample", "air-zh-v32-01179")
+    for f in sorted((ROOT / "data/raw/ledger").glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if f'"trace_id": "{sample_trace}"' in line or f'"trace_id":"{sample_trace}"' in line:
+                dump(OUT / "ledger-sample.json", {"file": f"data/raw/ledger/{f.name}", "record": json.loads(line)})
+                break
+
+    # 06 节：记账网关的实测覆盖。正式采集的调用都经过网关；早于网关的连通性测试按平台响应事后补记
+    gw = {"proxied": 0, "echoed": 0, "reconstructed": 0, "not_echoed": []}
+    for f in sorted((ROOT / "data/raw/ledger").glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            x = json.loads(line)
+            if x.get("source") == "reconstructed":
+                gw["reconstructed"] += 1
+                continue
+            gw["proxied"] += 1
+            if x.get("upstream_trace_id") and x.get("upstream_trace_id") == x.get("trace_id"):
+                gw["echoed"] += 1
+            else:
+                gw["not_echoed"].append({"trace_id": x.get("trace_id"), "http_status": x.get("http_status"), "error": (x.get("error") or "")[:80]})
+
     # 月流水（模拟）
     month = None
     if len(models) >= 2:
@@ -290,6 +378,8 @@ def main() -> int:
             "models": models,
             "breakeven": pairs,
             "handoff_overlap": handoff_overlap,
+            "guard": {"rules": GUARD_RULES, "runs": guard_runs},
+            "gateway": gw,
             "params": cfg["params"],
             "outcome_labels": LABELS,
             "success_outcomes": sorted(SUCCESS),

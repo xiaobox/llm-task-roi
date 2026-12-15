@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.metrics import Params, bootstrap_ci, breakeven, cpst, roi, wilson
+from pipeline.metrics import Params, bootstrap_ci, breakeven, cpst, intercept, per_final, rates, roi, wilson
 
 VECTORS = json.loads((Path(__file__).parent / "vectors/metrics.json").read_text(encoding="utf-8"))
 
@@ -63,3 +63,38 @@ def test_roi():
     assert roi(4.0, 8.0) == pytest.approx(1.0)
     assert roi(16.0, 8.0) == pytest.approx(-0.5)
     assert roi(None, 8.0) is None
+
+
+@pytest.mark.parametrize("case", VECTORS["rates"], ids=lambda c: c["name"])
+def test_rates_vectors(case):
+    got = rates([tuple(r) for r in case["rows"]], case["unresolved"])
+    for key, want in case["expect"].items():
+        assert got[key] == pytest.approx(want), key
+
+
+@pytest.mark.parametrize("case", VECTORS["per_final"], ids=lambda c: c["name"])
+def test_per_final_vectors(case):
+    got = per_final(cpst([tuple(r) for r in case["rows"]], Params(**case["params"])), case["unresolved"])
+    assert got is None if case["expect"] is None else got == pytest.approx(case["expect"])
+
+
+def test_per_final_hand_checked():
+    # 模型费 1.1 + 正确转人工 10 + 不该转却转了 10 + 返工 20 + 赔偿 50 = 91.1；2 单没办成，分母 3
+    rows = [("resolved", 0.1), ("correct_handoff", 0.2), ("wrong_action", 0.3), ("unneeded_handoff", 0.4), ("resolved", 0.1)]
+    assert per_final(cpst(rows, Params()), 2) == pytest.approx(91.1 / 3)
+
+
+@pytest.mark.parametrize("case", VECTORS["intercept"], ids=lambda c: c["name"])
+def test_intercept_vectors(case):
+    rows = [tuple(r) for r in case["rows"]]
+    got = cpst(intercept(rows, case["indices"]), Params(**case["params"])).as_dict()
+    for key, want in case["expect"].items():
+        assert got[key] == pytest.approx(want), key
+    # 拦下一单办错：返工 20 + 赔偿 50 换成人工接手 10，总额少 60
+    assert cpst(rows, Params(**case["params"])).total - got["total"] == pytest.approx(60)
+
+
+def test_intercept_leaves_other_outcomes_alone():
+    rows = [("resolved", 0.1), ("wrong_action", 0.2)]
+    assert intercept(rows, [0]) == rows
+

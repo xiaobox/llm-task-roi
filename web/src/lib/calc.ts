@@ -71,3 +71,38 @@ export function roi(perDone: number | null, humanBaseline: number): number | nul
   if (!perDone) return null;
   return (humanBaseline - perDone) / perDone;
 }
+
+/** 三个成功率，分母都是任务总数。unresolved：人工接手后仍没办成的单数（本场景假设为 0） */
+export function rates(rows: Row[], unresolved = 0): { pass_rate: number | null; auto_rate: number | null; final_rate: number | null } {
+  const n = rows.length;
+  if (!n) return { pass_rate: null, auto_rate: null, final_rate: null };
+  return {
+    pass_rate: rows.filter(([o]) => SUCCESS.has(o)).length / n,
+    auto_rate: rows.filter(([o]) => o === "resolved").length / n,
+    final_rate: (n - unresolved) / n,
+  };
+}
+
+/** 每成功完成一单的成本：钱照花，没办成的单不进分母。unresolved = 0 时等于 per_done */
+export function perFinal(b: Breakdown, unresolved = 0): number | null {
+  const done = b.n - unresolved;
+  return done > 0 ? b.total / done : null;
+}
+
+/** 反事实：指定的“办错”单在写操作前被拦下、转给人工。模型费不变，返工和赔偿换成一次人工接手 */
+export function intercept(rows: Row[], indices: number[]): Row[] {
+  const picked = new Set(indices);
+  return rows.map(([o, c], i): Row => (picked.has(i) && o === "wrong_action" ? ["correct_handoff", c] : [o, c]));
+}
+
+
+/**
+ * 每成功完成一单随“办错一单的代价”（返工加赔偿合计 W）变化的直线：per_done(W) = a + b·W。
+ * b 就是办错率（办错单数 ÷ 最终办成单数）；与纯人工 human 打平的代价是 (human − a) ÷ b，b 为 0 时没有打平点。
+ */
+export function errorCostLine(rows: Row[], p: Params): { a: number; b: number; breakeven: (human: number) => number | null } {
+  const at = (w: number) => cpst(rows, { ...p, rework_cost: w, compensation: 0 }).per_done ?? 0;
+  const a = at(0);
+  const b = at(1) - a;
+  return { a, b, breakeven: (human: number) => (b > 1e-12 ? (human - a) / b : null) };
+}

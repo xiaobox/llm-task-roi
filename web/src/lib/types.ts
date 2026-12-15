@@ -68,10 +68,35 @@ export interface ModelSummary {
   rows: Row[];
 }
 
+export interface GuardRule {
+  id: string;
+  name: string;
+  text: string;
+  policy: string;
+}
+
+/** 改单前规则校验在一个模型 50 单上的重放结果（推演），见 pipeline/guard.py */
+export interface GuardRun {
+  writes: number;
+  blocks: number;
+  fired: Record<string, number>;
+  caught: { id: string; rule: string }[];
+  semantic: { id: string; rule: string }[];
+  missed: { id: string; kind: "args" | "incomplete" }[];
+  false_block: { id: string; rule: string; outcome: Outcome }[];
+  handoff_block: { id: string; rule: string; outcome: Outcome }[];
+  per_done: number;
+  /** 只查不改：要改单的都转人工（任务编号） */
+  readonly: string[];
+  readonly_per_done: number;
+}
+
 export interface Summary {
   generated_at: string;
   models: ModelSummary[];
   breakeven: { cheap: string; rich: string; required_success_rate: number | null; observed: number }[];
+  guard: { rules: GuardRule[]; runs: Record<string, GuardRun> };
+  gateway: { proxied: number; echoed: number; reconstructed: number; not_echoed: { trace_id: string; http_status: number; error: string }[] };
   handoff_overlap: { any: number; all: number; resolved_elsewhere: number };
   params: Record<keyof Params, ParamMeta>;
   outcome_labels: Record<Outcome, string>;
@@ -191,4 +216,18 @@ export interface Month {
   switch: { day: number; from: string; to: string };
   incident: { days: number[]; hit_keep: number };
   days: MonthDay[];
+}
+
+/** 全局图用的精简调用表（pipeline/build.py 的 call_map） */
+export type CallKind = "w" | "h" | "r" | "t" | "e"; // 改订单 / 转人工 / 查询 / 只回话 / 其他
+export interface MapTask {
+  id: string;
+  o: Outcome;
+  p: string; // 这一单客户要办的事
+  x: string[]; // 标准答案里本该有的写操作；空 = 本不该改订单
+  c: [number, number, CallKind][]; // [序号, 实付, 做了什么]
+}
+export interface CallMap {
+  run: string;
+  tasks: MapTask[];
 }
