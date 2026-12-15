@@ -16,7 +16,7 @@ import random
 from dataclasses import dataclass
 
 from .metrics import Params, cpst
-from .outcomes import SILENT_FAILURES, SUCCESS
+from .outcomes import SILENT_FAILURES
 from .prices import MILLION, Price
 
 DAYS = 30

@@ -29,10 +29,6 @@ export function tokens(n: number): string {
   return String(n);
 }
 
-export function times(x: number): string {
-  return x >= 10 ? `${x.toFixed(0)} 倍` : `${x.toFixed(1)} 倍`;
-}
-
 export function signedPct(x: number | null): string {
   if (x === null || !Number.isFinite(x)) return "—";
   return `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(0)}%`;

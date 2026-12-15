@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .extract import WRITE_TOOLS, HANDOFF_TOOL, Events, Task, build_events
 from .guard import RULES as GUARD_RULES, load_status, read_only_ids, summarize as guard_summary
-from .metrics import Params, bootstrap_ci, breakeven, cpst, intercept, per_final, rates, roi, wilson
+from .metrics import Params, bootstrap_ci, breakeven, cpst, intercept, roi, wilson
 from .outcomes import LABELS, OUTCOMES, SILENT_FAILURES, SUCCESS, classify
 from .prices import load_prices
 from .reconcile import BillRow, by_category, category, reconcile
